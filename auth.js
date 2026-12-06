@@ -271,7 +271,7 @@
       }
 
       if (texto.includes("password should be at least")) {
-        return "A senha precisa ter pelo menos 6 caracteres.";
+        return "A senha precisa ter pelo menos 8 caracteres.";
       }
 
       if (texto.includes("rate limit") || texto.includes("too many")) {
@@ -304,14 +304,14 @@
         });
 
         if (error) {
-          console.error("Erro ao entrar:", error);
+          console.error("Erro ao entrar.");
           mostrarMsg(traduzirErro(error));
           return;
         }
 
         fecharModal();
       } catch (erro) {
-        console.error("Erro inesperado ao entrar:", erro);
+        console.error("Erro inesperado ao entrar.");
         mostrarMsg("Ocorreu um erro ao entrar. Tente novamente.");
       } finally {
         ocupado(false);
@@ -322,9 +322,9 @@
       const email = campoEmail.value.trim();
       const senha = campoSenha.value;
 
-      if (!email || senha.length < 6) {
+      if (!email || senha.length < 8) {
         mostrarMsg(
-          "Informe um e-mail e uma senha com pelo menos 6 caracteres.",
+          "Informe um e-mail e uma senha com pelo menos 8 caracteres.",
         );
         return;
       }
@@ -339,7 +339,7 @@
         });
 
         if (error) {
-          console.error("Erro ao criar conta:", error);
+          console.error("Erro ao criar conta.");
           mostrarMsg(traduzirErro(error));
           return;
         }
@@ -353,7 +353,7 @@
           );
         }
       } catch (erro) {
-        console.error("Erro inesperado ao criar conta:", erro);
+        console.error("Erro inesperado ao criar conta.");
         mostrarMsg("Ocorreu um erro ao criar a conta. Tente novamente.");
       } finally {
         ocupado(false);
@@ -365,10 +365,10 @@
         const { error } = await cliente.auth.signOut();
 
         if (error) {
-          console.error("Erro ao sair:", error);
+          console.error("Erro ao sair.");
         }
       } catch (erro) {
-        console.error("Erro inesperado ao sair:", erro);
+        console.error("Erro inesperado ao sair.");
       }
     }
 
@@ -413,7 +413,9 @@
     });
 
     document.addEventListener("keydown", (evento) => {
-      if (evento.key === "Escape") fecharModal();
+      if (evento.key === "Escape" && modal.classList.contains("aberto")) {
+        fecharModal();
+      }
     });
 
     // -----------------------------------------------------
@@ -437,7 +439,7 @@
         }
       })
       .catch((erro) => {
-        console.error("Erro ao ler a sessão:", erro);
+        console.error("Erro ao ler a sessão.");
 
         if (!recebeuEventoAutenticacao) {
           atualizarTopo(null);

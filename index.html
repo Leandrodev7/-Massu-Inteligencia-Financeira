@@ -10,13 +10,41 @@
     <title>Massu | Inteligência Financeira</title>
     <link rel="stylesheet" href="style.css" />
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://massu-inteligencia-financeira.leandromassuquetto.workers.dev/" />
+    <meta property="og:title" content="Massu | Inteligência Financeira" />
+    <meta property="og:description" content="Acompanhe seus investimentos e patrimônio com a Massu." />
+    <meta property="og:image" content="https://massu-inteligencia-financeira.leandromassuquetto.workers.dev/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Massu | Inteligência Financeira" />
+    <meta name="twitter:description" content="Acompanhe seus investimentos e patrimônio com a Massu." />
+
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://*.supabase.co https://*.supabase.in https://*.supabase.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co https://*.supabase.in https://*.supabase.supabase.co https://*.co.supabase.co https://*.in.supabase.co wss:;" />
+    <meta
+      name="google-site-verification"
+      content="TGsjyDRWBZBhSeW3Xfx05qmMKR8Yno3z0uFAJL3Du80"
+    />
+
+    <!-- 1. Bibliotecas externas fundamentais (CDNs) -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"
+      integrity="sha256-fikmONudCNrVjshcPwD3Fiv2RX9cMf88u+2r+AchvI0="
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2"
+      integrity="sha256-PyiPTyaILCa1iTH7WGqbTzA3C13jjWncAFsL0FsI4RM="
+      crossorigin="anonymous"
+    ></script>
+
+    <!-- 2. Scripts locais da aplicação -->
     <script src="supabase.js"></script>
     <script src="script.js" defer></script>
     <script src="auth.js" defer></script>
   </head>
   <body>
+    <a href="#visao-geral" class="skip-link">Pular para o conteúdo</a>
+
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
         <a href="#" class="brand" aria-label="Massu, página inicial">
@@ -29,7 +57,7 @@
 
         <div class="nav-label">MENU PRINCIPAL</div>
         <nav class="navigation" aria-label="Navegação principal">
-          <a href="#visao-geral" class="nav-link active">
+          <a href="#visao-geral" class="nav-link active" aria-current="page">
             <span>▦</span> Visão geral
           </a>
           <a href="#investimentos" class="nav-link">
@@ -98,7 +126,9 @@
               <span class="metric-icon gold">◇</span>
             </div>
             <div class="metric-value" id="patrimonio">—</div>
-            <div class="metric-foot">Soma dos valores aplicados, sem atualização de mercado</div>
+            <div class="metric-foot">
+              Soma dos valores aplicados, sem atualização de mercado
+            </div>
             <div class="metric-decoration gold-line"></div>
           </article>
 
@@ -150,7 +180,11 @@
                 <option value="6">6 meses</option>
                 <option value="12">12 meses</option>
               </select>
-              <button class="button button-secondary" id="record-balance" type="button">
+              <button
+                class="button button-secondary"
+                id="record-balance"
+                type="button"
+              >
                 Atualizar rendimento
               </button>
             </div>
@@ -189,7 +223,7 @@
               ></canvas>
               <div class="donut-center">
                 <small>Patrimônio</small>
-              <strong id="allocation-total">R$ 0,00</strong>
+                <strong id="allocation-total">R$ 0,00</strong>
               </div>
             </div>
             <div class="legend-list" id="allocation-legend"></div>
@@ -268,9 +302,92 @@
 
         <footer class="app-footer">
           <span>Massu — Inteligência Financeira</span>
-              <span>Investimentos e histórico carregados da sua conta</span>
+          <span>Investimentos e histórico carregados da sua conta</span>
         </footer>
       </main>
+    </div>
+
+    <!-- Modal para registro e atualização de saldo patrimonial -->
+    <div
+      id="massu-modal-saldo"
+      class="massu-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-saldo-titulo"
+    >
+      <div class="massu-modal-card">
+        <div class="massu-modal-header">
+          <div>
+            <h2 id="modal-saldo-titulo">Atualizar rendimento e patrimônio</h2>
+            <p class="massu-modal-subtitle">
+              Informe a data de referência, o saldo total da carteira e aportes menos resgates para o cálculo do rendimento real.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="massu-modal-close"
+            id="fechar-modal-saldo-x"
+            aria-label="Fechar modal"
+          >
+            &times;
+          </button>
+        </div>
+
+        <form id="form-saldo-patrimonio">
+          <div class="massu-form-grid">
+            <div class="massu-form-group">
+              <label for="saldo-data">Data de referência *</label>
+              <input id="saldo-data" name="data_referencia" type="date" required />
+            </div>
+
+            <div class="massu-form-group">
+              <label for="saldo-total">Saldo total da carteira (R$) *</label>
+              <input
+                id="saldo-total"
+                name="valor_total"
+                type="text"
+                inputmode="decimal"
+                placeholder="R$ 0,00"
+                required
+              />
+              <small class="massu-form-hint">Valor consolidado de todos os seus investimentos nesta data.</small>
+            </div>
+
+            <div class="massu-form-group full-width">
+              <label for="saldo-movimentacao">Aportes menos resgates no período (R$)</label>
+              <input
+                id="saldo-movimentacao"
+                name="movimentacao_liquida"
+                type="text"
+                inputmode="decimal"
+                placeholder="0,00"
+              />
+              <small class="massu-form-hint">
+                Aporte líquido: use valor positivo para aportes (ex: 500,00) ou negativo para resgates (ex: -200,00). Use 0 se não houve movimentação.
+              </small>
+            </div>
+          </div>
+
+          <div id="erro-modal-saldo" class="massu-form-erro" role="alert"></div>
+
+          <div class="massu-modal-acoes">
+            <button
+              type="button"
+              id="cancelar-modal-saldo"
+              class="button button-secondary"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              id="salvar-modal-saldo"
+              class="button button-primary"
+            >
+              Salvar saldo
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

@@ -148,9 +148,11 @@
       link.addEventListener("click", () => {
         document.querySelectorAll(".nav-link").forEach((item) => {
           item.classList.remove("active");
+          item.removeAttribute("aria-current");
         });
 
         link.classList.add("active");
+        link.setAttribute("aria-current", "page");
       });
     });
 
@@ -439,7 +441,9 @@
       });
 
       document.addEventListener("keydown", (evento) => {
-        if (evento.key === "Escape") fecharFormulario();
+        if (evento.key === "Escape" && modal.classList.contains("aberto")) {
+          fecharFormulario();
+        }
       });
 
       formulario.addEventListener("submit", async (evento) => {
@@ -504,7 +508,7 @@
             .insert(registro);
 
           if (error) {
-            console.error("Erro ao salvar investimento:", error);
+            console.error("Erro ao salvar investimento.");
             mostrarErroFormulario(interpretarErroSupabase(error));
             return;
           }
@@ -519,7 +523,7 @@
             mensagem("Investimento salvo com sucesso.");
           }
         } catch (erro) {
-          console.error("Erro inesperado ao salvar:", erro);
+          console.error("Erro inesperado ao salvar.");
           mostrarErroFormulario(
             "Não foi possível salvar. Tente novamente e, se continuar, envie a mensagem de erro ao professor.",
           );
@@ -777,7 +781,7 @@
       }
 
       if (error) {
-        console.error("Erro ao consultar histórico do patrimônio:", error);
+        console.error("Erro ao consultar histórico do patrimônio.");
         limparHistoricoPatrimonio();
         const variacao = document.querySelector("#patrimonio-variacao");
         if (variacao) variacao.textContent = "Histórico indisponível";
@@ -823,15 +827,9 @@
               return;
             }
 
-            console.error(
-              "Não foi possível criar o saldo inicial:",
-              erroInicial,
-            );
+            console.error("Não foi possível criar o saldo inicial.");
           } catch (erroInicial) {
-            console.error(
-              "Erro inesperado ao criar o saldo inicial:",
-              erroInicial,
-            );
+            console.error("Erro inesperado ao criar o saldo inicial.");
           }
         }
       }
@@ -869,105 +867,247 @@
     }
 
     function lerValorMonetario(texto) {
-      const valor = String(texto)
-        .trim()
-        .replace(/[^\d,.-]/g, "")
+      if (texto === null || texto === undefined) return NaN;
+      const limpo = String(texto).trim();
+      if (limpo === "" || limpo === "-" || limpo === "+") return NaN;
+
+      const ehNegativo = limpo.startsWith("-") || /-\s*\d/.test(limpo);
+      const semSinal = limpo.replace(/[-+]/g, "").trim();
+
+      // Normaliza "1.234,56" ou "1234.56" para número decimal padrão
+      const normalizado = semSinal
+        .replace(/[^\d,.]/g, "")
         .replace(/\.(?=.*[,])/g, "")
         .replace(",", ".");
-      return valor ? Number(valor) : NaN;
+
+      if (!normalizado || !/\d/.test(normalizado)) return NaN;
+
+      const numero = Number(normalizado);
+      if (!Number.isFinite(numero)) return NaN;
+      return ehNegativo ? -Math.abs(numero) : Math.abs(numero);
     }
 
-    async function registrarSaldo() {
-      if (!clienteSupabase || !usuarioAtual) {
-        mensagem("Entre na sua conta para registrar o saldo.", "erro");
-        return;
-      }
+    function formatarInputMoeda(campo, permitirNegativo = false) {
+      if (!campo) return;
 
-      const patrimonioAtual = investimentos.reduce((total, item) => {
-        const valor = Number(item.valor_investido);
-        return total + (Number.isFinite(valor) ? valor : 0);
-      }, 0);
-      const saldoPadrao = patrimonioAtual.toLocaleString("pt-BR", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+      campo.addEventListener("blur", () => {
+        const val = lerValorMonetario(campo.value);
+        if (!Number.isFinite(val) || (val < 0 && !permitirNegativo)) return;
+
+        const formatado = Math.abs(val).toLocaleString("pt-BR", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+        campo.value = val < 0 && permitirNegativo ? `-${formatado}` : formatado;
       });
-      const saldoTexto = window.prompt(
-        "Informe o saldo total atual da carteira (R$):",
-        saldoPadrao,
-      );
-      if (saldoTexto === null) return;
-      const valorTotal = lerValorMonetario(saldoTexto);
-      if (!Number.isFinite(valorTotal) || valorTotal < 0) {
-        mensagem("Informe um saldo válido, igual ou maior que zero.", "erro");
-        return;
+    }
+
+    function configurarModalSaldo() {
+      const modal = document.querySelector("#massu-modal-saldo");
+      const formulario = document.querySelector("#form-saldo-patrimonio");
+      const campoData = document.querySelector("#saldo-data");
+      const campoTotal = document.querySelector("#saldo-total");
+      const campoMovimentacao = document.querySelector("#saldo-movimentacao");
+      const caixaErro = document.querySelector("#erro-modal-saldo");
+      const botaoSalvar = document.querySelector("#salvar-modal-saldo");
+      const botaoCancelar = document.querySelector("#cancelar-modal-saldo");
+      const botaoFecharX = document.querySelector("#fechar-modal-saldo-x");
+
+      if (!modal || !formulario) return null;
+
+      formatarInputMoeda(campoTotal, false);
+      formatarInputMoeda(campoMovimentacao, true);
+
+      function mostrarErro(texto) {
+        if (!caixaErro) return;
+        caixaErro.textContent = texto || "";
+        if (texto) {
+          caixaErro.classList.add("ativo");
+        } else {
+          caixaErro.classList.remove("ativo");
+        }
       }
 
-      const fluxoTexto = window.prompt(
-        "Informe aportes menos resgates desde o saldo anterior (R$). Ex.: 5,00 de aporte ou -2,00 de resgate; 0 se não houve movimentação:",
-        "0,00",
-      );
-      if (fluxoTexto === null) return;
-      const movimentacaoLiquida = lerValorMonetario(fluxoTexto);
-      if (!Number.isFinite(movimentacaoLiquida)) {
-        mensagem("Informe um valor válido para aportes menos resgates.", "erro");
-        return;
+      function fecharModal() {
+        modal.classList.remove("aberto");
+        mostrarErro("");
       }
 
-      const agora = new Date();
-      const dataReferencia = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+      function abrirModal() {
+        if (!clienteSupabase || !usuarioAtual) {
+          mensagem("Entre na sua conta para registrar o saldo.", "erro");
+          return;
+        }
 
-      let error;
-      try {
+        mostrarErro("");
+
+        // Preenche com a data atual local YYYY-MM-DD
+        const agora = new Date();
+        const ano = agora.getFullYear();
+        const mes = String(agora.getMonth() + 1).padStart(2, "0");
+        const dia = String(agora.getDate()).padStart(2, "0");
+        campoData.value = `${ano}-${mes}-${dia}`;
+
+        // Sugere o último saldo conhecido ou o total investido
+        const ultimoSaldo = historicoPatrimonio.at(-1);
+        const patrimonioInvestido = investimentos.reduce((total, item) => {
+          const v = Number(item.valor_investido);
+          return total + (Number.isFinite(v) ? v : 0);
+        }, 0);
+
+        const saldoSugerido = ultimoSaldo
+          ? Number(ultimoSaldo.valor_total)
+          : patrimonioInvestido;
+
+        campoTotal.value =
+          Number.isFinite(saldoSugerido) && saldoSugerido > 0
+            ? saldoSugerido.toLocaleString("pt-BR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })
+            : "0,00";
+
+        campoMovimentacao.value = "0,00";
+
+        modal.classList.add("aberto");
+        campoTotal.focus();
+        campoTotal.select();
+      }
+
+      botaoCancelar?.addEventListener("click", fecharModal);
+      botaoFecharX?.addEventListener("click", fecharModal);
+
+      modal.addEventListener("click", (evento) => {
+        if (evento.target === modal) fecharModal();
+      });
+
+      document.addEventListener("keydown", (evento) => {
+        if (evento.key === "Escape" && modal.classList.contains("aberto")) {
+          fecharModal();
+        }
+      });
+
+      formulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+
+        const dataReferencia = campoData.value;
+        const valorTotal = lerValorMonetario(campoTotal.value);
+        const movimentacaoLiquida = lerValorMonetario(campoMovimentacao.value);
+
+        if (!dataReferencia) {
+          mostrarErro("Informe a data de referência.");
+          return;
+        }
+
+        if (!Number.isFinite(valorTotal) || valorTotal < 0) {
+          mostrarErro("Informe um saldo total válido, igual ou maior que zero.");
+          return;
+        }
+
+        if (!Number.isFinite(movimentacaoLiquida)) {
+          mostrarErro(
+            "Informe um valor numérico válido para aportes/resgates (ou 0 se não houve).",
+          );
+          return;
+        }
+
+        if (!clienteSupabase || !usuarioAtual) {
+          mostrarErro("Sua sessão não foi identificada. Entre novamente.");
+          return;
+        }
+
+        botaoSalvar.disabled = true;
+        botaoSalvar.textContent = "Salvando...";
+        mostrarErro("");
+
         const registroExiste = historicoPatrimonio.some(
           (item) => item.data_referencia === dataReferencia,
         );
 
-        if (registroExiste) {
-          const atualizacao = {
-            valor_total: valorTotal,
-          };
+        let error;
 
-          if (suporteMovimentacoes) {
-            atualizacao.movimentacao_liquida = movimentacaoLiquida;
+        try {
+          if (registroExiste) {
+            const atualizacao = { valor_total: valorTotal };
+            if (suporteMovimentacoes) {
+              atualizacao.movimentacao_liquida = movimentacaoLiquida;
+            }
+
+            ({ error } = await clienteSupabase
+              .from("historico_patrimonio")
+              .update(atualizacao)
+              .eq("user_id", usuarioAtual.id)
+              .eq("data_referencia", dataReferencia));
+          } else {
+            const novoRegistro = {
+              user_id: usuarioAtual.id,
+              data_referencia: dataReferencia,
+              valor_total: valorTotal,
+            };
+
+            if (suporteMovimentacoes) {
+              novoRegistro.movimentacao_liquida = movimentacaoLiquida;
+            }
+
+            ({ error } = await clienteSupabase
+              .from("historico_patrimonio")
+              .insert(novoRegistro));
           }
 
-          ({ error } = await clienteSupabase
-            .from("historico_patrimonio")
-            .update(atualizacao)
-            .eq("user_id", usuarioAtual.id)
-            .eq("data_referencia", dataReferencia));
-        } else {
-          const novoRegistro = {
-            user_id: usuarioAtual.id,
-            data_referencia: dataReferencia,
-            valor_total: valorTotal,
-          };
-
-          if (suporteMovimentacoes) {
-            novoRegistro.movimentacao_liquida = movimentacaoLiquida;
+          // Fallback gracioso: se a coluna movimentacao_liquida não existir no Supabase
+          if (error && String(error.message).includes("movimentacao_liquida")) {
+            suporteMovimentacoes = false;
+            if (registroExiste) {
+              ({ error } = await clienteSupabase
+                .from("historico_patrimonio")
+                .update({ valor_total: valorTotal })
+                .eq("user_id", usuarioAtual.id)
+                .eq("data_referencia", dataReferencia));
+            } else {
+              ({ error } = await clienteSupabase
+                .from("historico_patrimonio")
+                .insert({
+                  user_id: usuarioAtual.id,
+                  data_referencia: dataReferencia,
+                  valor_total: valorTotal,
+                }));
+            }
           }
-
-          ({ error } = await clienteSupabase
-            .from("historico_patrimonio")
-            .insert(novoRegistro));
+        } catch (erro) {
+          console.error("Erro inesperado ao registrar saldo.");
+          mostrarErro("Ocorreu um erro ao registrar o saldo. Tente novamente.");
+          botaoSalvar.disabled = false;
+          botaoSalvar.textContent = "Salvar saldo";
+          return;
         }
-      } catch (erro) {
-        console.error("Erro ao registrar saldo e movimentações:", erro);
-        mensagem("Não foi possível registrar o saldo. Tente novamente.", "erro");
-        return;
-      }
 
-      if (error) {
-        console.error("Erro ao registrar saldo e movimentações:", error);
-        mensagem(
-          "Não foi possível atualizar o histórico. Execute a migração do Supabase e confira as políticas RLS de INSERT/UPDATE.",
-          "erro",
-        );
-        return;
-      }
+        botaoSalvar.disabled = false;
+        botaoSalvar.textContent = "Salvar saldo";
 
-      await carregarHistoricoPatrimonio();
-      mensagem("Saldo atualizado.");
+        if (error) {
+          console.error("Erro do Supabase ao registrar saldo.");
+          mostrarErro(
+            interpretarErroSupabase(error),
+          );
+          return;
+        }
+
+        fecharModal();
+        await carregarHistoricoPatrimonio();
+        mensagem("Saldo patrimonial atualizado com sucesso.");
+      });
+
+      return { abrir: abrirModal };
+    }
+
+    const modalSaldoControlador = configurarModalSaldo();
+
+    function registrarSaldo() {
+      if (modalSaldoControlador?.abrir) {
+        modalSaldoControlador.abrir();
+      } else {
+        mensagem("Não foi possível carregar a janela de atualização de saldo.", "erro");
+      }
     }
     // Atualizar tabela com dados reais
     // -----------------------------------------------------
@@ -1038,7 +1178,7 @@
             <span class="status-pill ${situacao.classe}">${situacao.texto}</span>
             <button type="button" data-excluir="${idItem}"
                     aria-label="Excluir ${nome}"
-                    style="margin-left:8px;padding:4px 10px;border:1px solid #ef4444;border-radius:8px;background:transparent;color:#fca5a5;font:inherit;font-size:12px;cursor:pointer">
+                    class="delete-button">
               Excluir
             </button>
           </td>
@@ -1088,7 +1228,7 @@
           .order("created_at", { ascending: false });
 
         if (error) {
-          console.error("Erro ao consultar investimentos:", error);
+          console.error("Erro ao consultar investimentos.");
           if (tabela) {
             tabela.innerHTML = `
               <tr><td colspan="5">Falha ao carregar os investimentos. Tente novamente.</td></tr>
@@ -1096,7 +1236,7 @@
           }
 
           mensagem(
-            "Não foi possível carregar os investimentos. Veja o console (F12).",
+            "Não foi possível carregar os investimentos. Tente novamente.",
             "erro",
           );
 
@@ -1110,7 +1250,7 @@
 
         return true;
       } catch (erro) {
-        console.error("Erro inesperado ao carregar:", erro);
+        console.error("Erro inesperado ao carregar.");
         mensagem("Ocorreu um erro ao carregar os investimentos.", "erro");
 
         return false;
@@ -1165,7 +1305,7 @@
           }
         });
       } catch (erro) {
-        console.error("Falha ao iniciar Supabase:", erro);
+        console.error("Falha ao iniciar Supabase.");
 
         mensagem(
           "Não foi possível iniciar a conexão com o banco de dados.",
@@ -1202,7 +1342,7 @@
           .select();
 
         if (error) {
-          console.error("Erro ao excluir investimento:", error);
+          console.error("Erro ao excluir investimento.");
           mensagem(`Não foi possível excluir: ${error.message}`, "erro");
           return;
         }
@@ -1221,7 +1361,7 @@
           mensagem("Investimento excluído.");
         }
       } catch (erro) {
-        console.error("Erro inesperado ao excluir:", erro);
+        console.error("Erro inesperado ao excluir.");
         mensagem("Ocorreu um erro ao excluir o investimento.", "erro");
       }
     }
@@ -1306,7 +1446,10 @@
 
                 valor = String(valor).replace(/"/g, '""');
 
-                if (/^[\t\r\n ]*[=+\-@]/.test(valor)) {
+                const colunaNumerica = ["valor_investido", "taxa_percentual"].includes(
+                  chave,
+                );
+                if (!colunaNumerica && /^[\t\r\n ]*[=+\-@]/.test(valor)) {
                   valor = `'${valor}`;
                 }
 

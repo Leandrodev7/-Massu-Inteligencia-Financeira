@@ -4,3 +4,9 @@
 **/.wrangler/**
 README.MD
 wrangler.jsonc
+.agents/
+.backup_fase1/
+.gitignore
+supabase/
+*.bak
+*.bak.*
