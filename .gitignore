@@ -1,0 +1,20 @@
+# Backup files
+*.bak
+*.bak.*
+.backup_fase1/
+.backup_*/
+
+# Local tooling and Cloudflare cache
+.agents/
+.wrangler/
+
+# Node modules
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# OS files
+.DS_Store
+Thumbs.db

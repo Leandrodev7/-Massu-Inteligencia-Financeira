@@ -9,5 +9,5 @@ if (!window.supabase) {
     SUPABASE_PUBLISHABLE_KEY,
   );
 
-  console.log("Configuração do Vértice preparada.");
+  // Configuração do Vértice preparada.
 }
